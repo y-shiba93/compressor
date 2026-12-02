@@ -1,11 +1,11 @@
 #!/bin/sh
 set -eu
 
-node /workspace/src/server.js --host 127.0.0.1 --port 4173 &
-node_pid=$!
+image-compressor serve --host 127.0.0.1 --port 4173 &
+server_pid=$!
 
 cleanup() {
-  kill "$node_pid" 2>/dev/null || true
+  kill "$server_pid" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 

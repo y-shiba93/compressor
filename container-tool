@@ -2,11 +2,23 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")" && pwd)
-IMAGE="kuro-shiba-compressor:node24"
+IMAGE="kuro-shiba-compressor:rust"
+DEV_IMAGE="kuro-shiba-compressor:rust-dev"
 
 case "${1:-}" in
   build)
     container build --pull -f "$ROOT/Containerfile" -t "$IMAGE" "$ROOT"
+    ;;
+  build-dev)
+    container build --pull --target development -f "$ROOT/Containerfile" -t "$DEV_IMAGE" "$ROOT"
+    ;;
+  cargo)
+    shift
+    container run --rm -i -v "$ROOT:/workspace" -w /workspace "$DEV_IMAGE" cargo "$@"
+    ;;
+  compress)
+    shift
+    container run --rm -i -v "$ROOT:/workspace" -w /workspace "$IMAGE" image-compressor "$@"
     ;;
   setup-https)
     "$ROOT/scripts/setup-local-https.sh"
@@ -19,10 +31,10 @@ case "${1:-}" in
     container run --rm -i -p 127.0.0.1:8443:443 -v "$ROOT/.certs:/certs:ro" "$IMAGE"
     ;;
   test)
-    container run --rm -i -v "$ROOT:/workspace" -w /workspace "$IMAGE" pnpm test
+    container run --rm -i -v "$ROOT:/workspace" -w /workspace "$DEV_IMAGE" cargo test --locked
     ;;
   *)
-    echo "使い方: ./container-tool {build|setup-https|ui|test}" >&2
+    echo "使い方: ./container-tool {build-dev|cargo <args>|build|setup-https|ui|compress <args>|test}" >&2
     exit 1
     ;;
 esac

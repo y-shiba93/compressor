@@ -1,19 +1,22 @@
 FROM caddy:2.10.2 AS caddy
 
-FROM node:24.14.0-bookworm-slim
-
-ARG PNPM_VERSION=10.33.0
-RUN npm install --global "pnpm@${PNPM_VERSION}"
-
+FROM rust:1.91-bookworm AS development
+RUN apt-get update && apt-get install -y --no-install-recommends cmake nasm && rm -rf /var/lib/apt/lists/*
 WORKDIR /workspace
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+
+FROM development AS builder
+COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY public ./public
+RUN cargo build --release --locked
+
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /workspace/target/release/image-compressor /usr/local/bin/image-compressor
+COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY container-entrypoint.sh /usr/local/bin/container-entrypoint
-COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 RUN chmod +x /usr/local/bin/container-entrypoint
-
-EXPOSE 80 443
+WORKDIR /workspace
+EXPOSE 443
 CMD ["container-entrypoint"]
